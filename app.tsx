@@ -11,27 +11,64 @@ type Advisory = {
   action: string;
 };
 
+const refreshLabels = {
+  bundled: "Bundled snapshot · No refresh attempted",
+  downloaded: "Official download validated",
+  imported: "Local file validated · Origin unverified",
+  failed: "Refresh failed · Showing last valid snapshot",
+};
+
+type Catalog = {
+  version: string;
+  released: string;
+  total: number;
+  source: string;
+  refresh: keyof typeof refreshLabels;
+};
+
+function CatalogSummary({
+  catalog,
+  shown,
+}: {
+  catalog: Catalog;
+  shown: number;
+}) {
+  return (
+    <aside aria-label="Catalog status">
+      <a href={catalog.source}>Official CISA KEV feed</a> · {catalog.version}
+      <div>
+        Released {catalog.released.slice(0, 10)} UTC ·{" "}
+        {catalog.total.toLocaleString("en-US")} records · {shown} shown
+      </div>
+      <strong role="status">{refreshLabels[catalog.refresh]}</strong>
+    </aside>
+  );
+}
+
 function useAdvisories(statusFilter: string) {
-  const [advisories, setAdvisories] = useState<Advisory[]>();
+  const [page, setPage] = useState<{
+    catalog: Catalog;
+    advisories: Advisory[];
+  }>();
   const [selected, setSelected] = useState<Advisory>();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const request = new AbortController();
-    setAdvisories(undefined);
+    setPage(undefined);
     setSelected(undefined);
     setFailed(false);
     const query = statusFilter === "All" ? "" : "?status=" + statusFilter;
-    fetch("/api/alerts" + query, { signal: request.signal })
+    fetch("/api/inbox" + query, { signal: request.signal })
       .then((response) => {
         if (!response.ok) throw Error();
         return response.json();
       })
-      .then((data: Advisory[]) => {
+      .then((data: { catalog: Catalog; advisories: Advisory[] }) => {
         if (request.signal.aborted) return;
-        setAdvisories(data);
-        setSelected(data[0]);
+        setPage(data);
+        setSelected(data.advisories[0]);
       })
       .catch(() => {
         if (!request.signal.aborted) setFailed(true);
@@ -41,7 +78,8 @@ function useAdvisories(statusFilter: string) {
   }, [statusFilter, attempt]);
 
   return {
-    advisories,
+    advisories: page?.advisories,
+    catalog: page?.catalog,
     selected,
     setSelected,
     failed,
@@ -57,8 +95,11 @@ function AdvisoryDetails({ selected }: { selected: Advisory }) {
       </small>
       <h2>{selected.title}</h2>
       <h3>Ransomware use</h3>
-      {selected.status} · Added {selected.observed}
-      <p>Catalog entry only. Local exposure has not been assessed.</p>
+      {selected.status} · Added to catalog {selected.observed}
+      <p>
+        Unknown means unconfirmed ransomware use. Catalog addition dates are not
+        incident dates. Local exposure has not been assessed.
+      </p>
       <h3>CISA action</h3>
       {selected.action}
     </article>
@@ -67,7 +108,7 @@ function AdvisoryDetails({ selected }: { selected: Advisory }) {
 
 function Inbox() {
   const [statusFilter, setStatusFilter] = useState("All");
-  const { advisories, selected, setSelected, failed, retry } =
+  const { catalog, advisories, selected, setSelected, failed, retry } =
     useAdvisories(statusFilter);
   return (
     <main>
@@ -76,7 +117,10 @@ function Inbox() {
         <small>CISA KEV</small>
       </header>
       <h1>Exploited vulnerabilities</h1>
-      <p>Latest 25 matches · Ransomware campaign use</p>
+      {catalog && advisories && (
+        <CatalogSummary catalog={catalog} shown={advisories.length} />
+      )}
+      <p>Ransomware campaign use · Latest 25 matches</p>
       <nav aria-label="Ransomware use">
         {["All", "Known", "Unknown"].map((item) => (
           <button

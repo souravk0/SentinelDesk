@@ -125,3 +125,15 @@ article {
     position: static;
   }
 }
+aside {
+  background: #122235;
+  padding: 16px;
+  border-radius: 12px;
+  color: #c6d5e6;
+}
+aside a {
+  color: #80e6d5;
+}
+aside strong {
+  color: #ffcd87;
+}

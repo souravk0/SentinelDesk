@@ -27,29 +27,36 @@ python smoke.py
 ```mermaid
 flowchart LR
   K[CISA KEV JSON] --> I[Python validator] --> S[Six-field snapshot] --> C
-  A[React inbox] -->|GET /api/alerts with optional status| B[FastAPI]
+  A[React inbox] -->|GET /api/inbox with optional status| B[FastAPI]
   B -->|Bound query| C[(SQLite)]
   C -->|Matching rows| B
   B -->|JSON| A
   A -->|Select a row| D[CISA action]
 ```
 
-[CISA's official KEV mirror](https://github.com/cisagov/kev-data#licensing) permits public use under CC0. Snapshot 2026.12.23 contains 1,867 records, 366 known ransomware uses and 1,501 unknown. Unknown does not rule out use. Original SHA256 a3f9e35384b410faf0a31248ec922163be10495022af76ba2086c2890a20ca4b. The committed projection reproduces today's view. To refresh from the evolving mirror, stop the app, run these commands, then restart.
+[CISA's official KEV mirror](https://github.com/cisagov/kev-data#licensing) permits public use under CC0. Snapshot 2026.12.23 contains 1,867 records, 366 known ransomware uses and 1,501 unknown. Unknown does not rule out use. Original SHA256 a3f9e35384b410faf0a31248ec922163be10495022af76ba2086c2890a20ca4b. The committed projection reproduces today's view. To refresh from the official mirror, run `python import_kev.py --download` and reload the inbox. For a trusted offline export use `python import_kev.py path/to/kev.json`. Local imports validate structure but cannot verify origin. The refresh command runs locally and writes no telemetry to GitHub.
 
-```sh
-curl -fsSL https://raw.githubusercontent.com/cisagov/kev-data/main/known_exploited_vulnerabilities.json -o ../kev.json
-python import_kev.py ../kev.json
+### Evening update · 27 December 2026
+
+```mermaid
+flowchart LR
+  A[CISA feed or file] --> B{Valid release and records?}
+  B -->|Yes| C[Commit rows and metadata together]
+  B -->|No| D[Keep rows and mark refresh failed]
+  C --> E[(SQLite)]
+  D --> E
+  E --> F[FastAPI inbox] --> G[React summary and list]
 ```
 
-The importer checks counts, unique CVE IDs, dates, statuses and text before replacing the snapshot. It cannot authenticate arbitrary files. Use the official source only. On startup server.py refreshes only the SQLite catalog cache. FastAPI rejects unsupported statuses and returns the latest 25 matches. React cancels stale requests when you change filters and displays details from the selected row.
+The first run seeds the bundled release. Later starts reuse SQLite. The importer checks count, unique CVEs, text, status, release and addition dates. It rejects older releases. A failed download or invalid file updates only the status. Reload the page to see the latest attempt. The header counts the entire release separately from the filtered page. CISA dateAdded records inclusion in KEV, not when an incident occurred. Unknown ransomware use means the association is unconfirmed.
 
-Verified the import, TypeScript build and Chromium at 1280 and 375 px including selection, filters, invalid query rejection and retry after a failed request.
+The API reads metadata and rows in one transaction so a concurrent refresh cannot mix versions. The original /api/alerts list remains available. The official download returned 1,867 records. Verified 25 visible rows, invalid input retention, restart and recovery with `python -m unittest -v`, the TypeScript build and browser checks at 1280 and 375 px.
 
 ## Interview walkthrough
 
 Click Known. React asks FastAPI for advisories with documented ransomware use. FastAPI validates the filter and binds it to a SQLite query. The browser receives at most 25 rows. Clicking a row reuses the response, so there is no second network request. If a user changes filters quickly, cancelling the older request prevents a late response from showing the wrong list.
 
-SQLite keeps this single-user app easy to run. The JSON snapshot remains the source of truth, so rebuilding the cache is safe. Persist future analyst notes separately so refreshing the catalog cannot erase them.
+SQLite keeps this single-user app easy to run. SQLite retains the last validated release. The bundled JSON is the initial fallback. Persist future analyst notes separately so refreshing the catalog cannot erase them.
 
 ## Quality checklist for all 28 days
 

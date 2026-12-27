@@ -9,6 +9,9 @@ with sync_playwright() as p:
         page.goto(url)
         rows = page.locator(".row")
         expect(rows).to_have_count(25)
+        summary = page.locator("aside")
+        expect(summary).to_contain_text("25 shown")
+        expect(summary).to_contain_text("Official CISA KEV feed")
         rows.nth(1).click()
         expect(page.locator("article")).to_contain_text(rows.nth(1).locator("b").inner_text())
         for level, count in [("Known", 25), ("Unknown", 25)]:
@@ -16,7 +19,7 @@ with sync_playwright() as p:
             expect(page.locator(".row ." + level)).to_have_count(count)
             expect(rows).to_have_count(count)
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        page.route("**/api/alerts", lambda route: route.abort(), times=1)
+        page.route("**/api/inbox", lambda route: route.abort(), times=1)
         page.get_by_text("All", exact=True).click()
         page.get_by_text("Retry", exact=False).click()
         expect(rows).to_have_count(25)
