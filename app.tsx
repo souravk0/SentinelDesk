@@ -1,0 +1,120 @@
+import { useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+
+type Advisory = {
+  id: string;
+  title: string;
+  status: "Known" | "Unknown";
+  product: string;
+  observed: string;
+
+  action: string;
+};
+
+function useAdvisories(statusFilter: string) {
+  const [advisories, setAdvisories] = useState<Advisory[]>();
+  const [selected, setSelected] = useState<Advisory>();
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    const request = new AbortController();
+    setAdvisories(undefined);
+    setSelected(undefined);
+    setFailed(false);
+    const query = statusFilter === "All" ? "" : "?status=" + statusFilter;
+    fetch("/api/alerts" + query, { signal: request.signal })
+      .then((response) => {
+        if (!response.ok) throw Error();
+        return response.json();
+      })
+      .then((data: Advisory[]) => {
+        if (request.signal.aborted) return;
+        setAdvisories(data);
+        setSelected(data[0]);
+      })
+      .catch(() => {
+        if (!request.signal.aborted) setFailed(true);
+      });
+    // A slower previous filter must never replace the latest results.
+    return () => request.abort();
+  }, [statusFilter, attempt]);
+
+  return {
+    advisories,
+    selected,
+    setSelected,
+    failed,
+    retry: () => setAttempt((value) => value + 1),
+  };
+}
+
+function AdvisoryDetails({ selected }: { selected: Advisory }) {
+  return (
+    <article aria-live="polite">
+      <small>
+        {selected.id} / {selected.product}
+      </small>
+      <h2>{selected.title}</h2>
+      <h3>Ransomware use</h3>
+      {selected.status} · Added {selected.observed}
+      <p>Catalog entry only. Local exposure has not been assessed.</p>
+      <h3>CISA action</h3>
+      {selected.action}
+    </article>
+  );
+}
+
+function Inbox() {
+  const [statusFilter, setStatusFilter] = useState("All");
+  const { advisories, selected, setSelected, failed, retry } =
+    useAdvisories(statusFilter);
+  return (
+    <main>
+      <header>
+        <strong>◈ SentinelDesk</strong>
+        <small>CISA KEV</small>
+      </header>
+      <h1>Exploited vulnerabilities</h1>
+      <p>Latest 25 matches · Ransomware campaign use</p>
+      <nav aria-label="Ransomware use">
+        {["All", "Known", "Unknown"].map((item) => (
+          <button
+            key={item}
+            aria-pressed={statusFilter === item}
+            onClick={() => setStatusFilter(item)}
+          >
+            {item}
+          </button>
+        ))}
+      </nav>
+      <section>
+        <div aria-live="polite">
+          {failed ? (
+            <button onClick={retry}>Couldn’t load alerts · Retry</button>
+          ) : !advisories ? (
+            "Loading…"
+          ) : !advisories.length ? (
+            "No matching alerts"
+          ) : (
+            advisories.map((row) => (
+              <button
+                className="row"
+                key={row.id}
+                aria-pressed={selected?.id === row.id}
+                onClick={() => setSelected(row)}
+              >
+                <small className={row.status}>{row.status}</small>
+                <time>{row.observed}</time>
+                <b>{row.title}</b>
+                {row.id} · {row.product}
+              </button>
+            ))
+          )}
+        </div>
+        {selected && <AdvisoryDetails selected={selected} />}
+      </section>
+    </main>
+  );
+}
+createRoot(document.getElementById("root")!).render(<Inbox />);
