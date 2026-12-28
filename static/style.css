@@ -137,3 +137,13 @@ aside a {
 aside strong {
   color: #ffcd87;
 }
+.events {
+  border-left: 3px solid #74dfcc;
+  margin-top: 24px;
+  padding-left: 16px;
+  overflow-wrap: anywhere;
+}
+.events p {
+  margin: 4px 0;
+  color: #abbcd0;
+}

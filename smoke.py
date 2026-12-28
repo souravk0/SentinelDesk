@@ -7,6 +7,9 @@ with sync_playwright() as p:
     for width in (1280, 375):
         page = browser.new_page(viewport={"width": width, "height": 800})
         page.goto(url)
+        summary_data = page.request.get(url + "/api/events/summary").json()
+        expected = "hourly groups" if summary_data["buckets"] else "No authorized counts"
+        expect(page.locator(".events")).to_contain_text(expected)
         rows = page.locator(".row")
         expect(rows).to_have_count(25)
         summary = page.locator("aside")

@@ -8,6 +8,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from catalog_store import DB, SOURCE, initialize
+from events import event_summary
 
 ROOT = Path(__file__).resolve().parent
 
@@ -48,3 +49,8 @@ def inbox(status: Status | None = None) -> dict:
 @app.get("/api/alerts")
 def alerts(status: Status | None = None) -> list[dict]:
     return inbox(status)["advisories"]
+
+
+@app.get("/api/events/summary")
+def local_event_summary() -> dict:
+    return event_summary()

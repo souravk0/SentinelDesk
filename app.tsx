@@ -1,3 +1,4 @@
+import { EventSummary } from "./EventSummary";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -116,6 +117,7 @@ function Inbox() {
         <strong>◈ SentinelDesk</strong>
         <small>CISA KEV</small>
       </header>
+      <EventSummary />
       <h1>Exploited vulnerabilities</h1>
       {catalog && advisories && (
         <CatalogSummary catalog={catalog} shown={advisories.length} />

@@ -97,3 +97,23 @@ Each day start from the last tested commit, run the app, test the new behavior a
 26. Jan 21 — Automated CI regression suite
 27. Jan 22 — Guided review of a published KEV record
 28. Jan 23 — Case replay view and portfolio walkthrough
+
+## Day 2 · 28 December · Afternoon
+
+Local imports accept only authorized hourly totals from one consistently scoped export stream. Keep the input outside the repository and outside the static directory. Do not provide raw logs. Run on loopback only. Anyone with local access to the service can see the summary. The database is local and unencrypted.
+
+1. Prepare a plain ASCII CSV with the exact header `hour_utc,event_type,count`. Use unquoted values, one row per UTC hour and category. Use `YYYY-MM-DDTHH:00:00Z`, no future hours, and integer counts from 1 through 9,999,999. Allowed categories are `login_failure`, `login_success` and `account_lockout`, case insensitive. Maximum 10,000 rows and 512,000 bytes.
+2. Run `python events.py /path/to/counts.csv --authorized` only with permission. The flag records your decision for this invocation. It cannot prove ownership. No file paths, raw logs or identifiers are saved by the importer.
+3. Reload the inbox to see the total, group count and latest UTC hour. The read-only endpoint is `GET /api/events/summary`. An empty inbox means no counts have been imported. It says nothing about system safety.
+
+```mermaid
+flowchart LR
+  A[Authorized aggregate CSV] --> B[Strict validation]
+  B --> C[Single transaction in events.sqlite]
+  C --> D[Summary API] --> E[React event panel]
+  F[CISA refresh] --> G[kev.sqlite]
+```
+
+The hour and normalized category form a unique key. Duplicate keys within a file fail validation. Replaying the same export skips existing counts and preserves the review flag. A conflicting count rolls back the whole batch. Combine sources before export because SentinelDesk deliberately has no host identifier. Filtering and review controls are planned for the evening.
+
+No authorized real event export was supplied. Isolated test fixtures exercised the CLI, refusal without authorization, replay, rollback, review persistence and summary after a CISA reimport and server restart. Four unit tests and the TypeScript build passed. Chromium checked empty and populated states at 375 and 1280 px.

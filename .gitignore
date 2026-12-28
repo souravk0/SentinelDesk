@@ -4,3 +4,6 @@ static/app.js
 __pycache__/
 .venv/
 .env*
+
+*.csv
+*.log
