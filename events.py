@@ -67,7 +67,7 @@ def import_counts(source: Path, *, authorized: bool) -> int:
             if previous and previous[0] != count:
                 raise ValueError("Conflicting count for an existing hour and type.")
             if not previous:
-                db.execute("INSERT INTO hourly_events VALUES (?, ?, ?, 0)", (hour, category, count))
+                db.execute("INSERT INTO hourly_events(hour_utc,event_type,count,reviewed) VALUES (?, ?, ?, 0)", (hour, category, count))
         return db.total_changes
 
 

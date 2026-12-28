@@ -17,7 +17,7 @@ Open http://127.0.0.1:8000 and select Known, then a second record. Confirm the C
 
 To test with the server running, in a second terminal run
 ```sh
-python -m pip install playwright
+python -m pip install playwright httpx
 python -m playwright install chromium --only-shell
 python smoke.py
 ```
@@ -114,6 +114,22 @@ flowchart LR
   F[CISA refresh] --> G[kev.sqlite]
 ```
 
-The hour and normalized category form a unique key. Duplicate keys within a file fail validation. Replaying the same export skips existing counts and preserves the review flag. A conflicting count rolls back the whole batch. Combine sources before export because SentinelDesk deliberately has no host identifier. Filtering and review controls are planned for the evening.
+The hour and normalized category form a unique key. Duplicate keys within a file fail validation. Replaying the same export skips existing counts and preserves the review flag. A conflicting count rolls back the whole batch. Combine sources before export because SentinelDesk deliberately has no host identifier. The review queue below uses these same groups.
 
 No authorized real event export was supplied. Isolated test fixtures exercised the CLI, refusal without authorization, replay, rollback, review persistence and summary after a CISA reimport and server restart. Four unit tests and the TypeScript build passed. Chromium checked empty and populated states at 375 and 1280 px.
+
+### Evening · Filter and review
+
+Open **Review hourly groups** after importing authorized counts. Filter by event type and optional full UTC hours. Both endpoints are inclusive. Groups appear newest first, ten at a time. Clear filters to start over. Save each decision before changing pages or filters.
+
+```mermaid
+flowchart LR
+  A[React filters] --> B[GET /api/events] --> C[(events.sqlite)]
+  C --> D[Hourly groups with notes]
+  D --> E[Reviewed checkbox and preset note]
+  E --> F[PUT /api/events/review] --> C
+```
+
+The review endpoint accepts an existing hour and event type, a strict boolean and a preset note or empty string. The server rejects arbitrary free text and extra fields. Saving updates the review flag and replaces the note in a single transaction. Repeating a save leaves one decision per group. Clear the checkbox to reopen a group. In this local single-user app the latest save wins. There is no identity verification or audit history yet. Keep the server on loopback.
+
+Run `python -m pip install httpx` for the API tests and `python -m unittest -v`. Six tests passed, including invalid filters, unknown groups, repeated decisions and replay. Chromium checks at 375 and 1280 px confirmed filtering, saving and clearing filters. The saved decision survived a CLI reimport, CISA refresh and server restart. These checks used isolated test fixtures only. No live event source was available.

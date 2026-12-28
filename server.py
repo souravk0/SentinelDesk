@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 
 from catalog_store import DB, SOURCE, initialize
 from events import event_summary
+from reviews import router as review_router
 
 ROOT = Path(__file__).resolve().parent
 
@@ -21,6 +22,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="SentinelDesk", lifespan=lifespan)
+app.include_router(review_router)
 app.mount("/static", StaticFiles(directory=ROOT / "static"))
 
 

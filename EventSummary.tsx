@@ -1,3 +1,4 @@
+import { ReviewQueue } from "./ReviewQueue";
 import { useEffect, useState } from "react";
 
 type Summary = { buckets: number; total: number; latest: string | null };
@@ -35,6 +36,7 @@ export function EventSummary() {
       ) : (
         <p>No authorized counts imported. See the README for local import.</p>
       )}
+      {summary?.buckets ? <ReviewQueue /> : null}
     </div>
   );
 }

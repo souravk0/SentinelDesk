@@ -1,0 +1,44 @@
+"""Isolated fixtures for the review API. All writes use temporary SQLite files."""
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+import events
+import server
+from test_events import HEADER, ROW
+
+
+class ReviewTests(unittest.TestCase):
+    def setUp(self):
+        folder = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(patch.object(events, "DATABASE", Path(folder) / "events.sqlite"))
+        self.client = TestClient(server.app)
+        self.source = Path(folder) / "fixture.csv"
+        self.source.write_text(HEADER + ROW + ROW.replace("FAILURE", "SUCCESS"))
+        events.import_counts(self.source, authorized=True)
+        self.decision = dict(hour_utc=ROW.split(",")[0], event_type="login_failure",
+                             reviewed=True, note="Monitor trend")
+
+    def test_filters(self):
+        hour = self.decision["hour_utc"]
+        query = dict(start=hour, end=hour, event_type="login_failure")
+        result = self.client.get("/api/events", params=query).json()
+        self.assertEqual(len(result["items"]), 1)
+        for bad in (dict(end="2025-01-01T00:00:00Z"), dict(start="bad"), dict(event_type="other")):
+            self.assertEqual(self.client.get("/api/events", params=query | bad).status_code, 422)
+
+    def test_repeat_reject_and_reimport(self):
+        for _ in range(2):
+            self.assertEqual(self.client.put("/api/events/review", json=self.decision).status_code, 200)
+        for bad in (dict(note="unapproved"), dict(extra=True), dict(reviewed="yes")):
+            response = self.client.put("/api/events/review", json=self.decision | bad)
+            self.assertEqual(response.status_code, 422)
+        missing = self.decision | dict(event_type="account_lockout")
+        self.assertEqual(self.client.put("/api/events/review", json=missing).status_code, 404)
+        self.assertEqual(events.import_counts(self.source, authorized=True), 0)
+        items = self.client.get("/api/events").json()["items"]
+        self.assertEqual(items[0], self.decision | dict(count=3))
+        self.assertFalse(items[1]["reviewed"])

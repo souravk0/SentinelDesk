@@ -147,3 +147,34 @@ aside strong {
   margin: 4px 0;
   color: #abbcd0;
 }
+.events summary {
+  cursor: pointer;
+  color: #80e6d5;
+}
+.events fieldset,
+.filters {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  margin: 14px 0;
+}
+.events fieldset {
+  border: 1px solid #344a61;
+  border-radius: 10px;
+}
+.events label {
+  max-width: 100%;
+}
+.events select,
+.events input {
+  color-scheme: dark;
+  padding: 7px;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.events button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
