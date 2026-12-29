@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, StrictBool
 
 import events
+from classification import classify
 
 router = APIRouter(prefix="/api/events")
 Category = Literal["login_success", "login_failure", "account_lockout"]
@@ -53,13 +54,21 @@ def list_events(event_type: Category | None = None, start: str | None = None,
         raise HTTPException(422, "Start must precede or equal end.")
     with review_database() as db:
         rows = db.execute("""
-            SELECT hour_utc, event_type, count, reviewed, COALESCE(note, '') AS note
+            SELECT hour_utc, event_type, count, reviewed, COALESCE(note, '') AS note,
+                (SELECT s.count FROM hourly_events AS s
+                 WHERE s.hour_utc = hourly_events.hour_utc
+                   AND s.event_type = 'login_success') AS successes
             FROM hourly_events LEFT JOIN review_notes USING(hour_utc, event_type)
             WHERE hour_utc BETWEEN ? AND ? AND (? IS NULL OR event_type = ?)
             ORDER BY hour_utc DESC, event_type LIMIT 11 OFFSET ?
         """, (lower, upper, event_type, event_type, offset)).fetchall()
-    return {"items": [dict(row, reviewed=bool(row["reviewed"])) for row in rows[:10]],
-            "more": len(rows) > 10}
+    # Resolve context before filtering so a failures-only view retains the same score.
+    items = []
+    for row in rows[:10]:
+        item = dict(row, reviewed=bool(row["reviewed"]))
+        item["assessment"] = classify(item["event_type"], item["count"], item.pop("successes"))
+        items.append(item)
+    return {"items": items, "more": len(rows) > 10}
 
 
 @router.put("/review")

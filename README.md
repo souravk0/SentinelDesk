@@ -133,3 +133,28 @@ flowchart LR
 The review endpoint accepts an existing hour and event type, a strict boolean and a preset note or empty string. The server rejects arbitrary free text and extra fields. Saving updates the review flag and replaces the note in a single transaction. Repeating a save leaves one decision per group. Clear the checkbox to reopen a group. In this local single-user app the latest save wins. There is no identity verification or audit history yet. Keep the server on loopback.
 
 Run `python -m pip install httpx` for the API tests and `python -m unittest -v`. Six tests passed, including invalid filters, unknown groups, repeated decisions and replay. Chromium checks at 375 and 1280 px confirmed filtering, saving and clearing filters. The saved decision survived a CLI reimport, CISA refresh and server restart. These checks used isolated test fixtures only. No live event source was available.
+
+## Day 3 · 29 December · Afternoon
+
+Open **Review hourly groups** to see each rule, version, reason and suggested review priority. With no authorized imports the panel stays empty. GET /api/events adds an assessment to each group. These labels help schedule human review. Incident severity remains Unknown in every case.
+
+```mermaid
+flowchart LR
+  A[Hourly group] --> B[Look up successes in same UTC hour]
+  B --> C[Classify with v1.0.0]
+  C --> D[Priority and reason in API]
+  D --> E[React review row]
+```
+
+| Rule | Review policy v1.0.0 |
+| --- | --- |
+| lockout-volume | Elevated at three or more lockout events per hour. Otherwise Routine. |
+| failure-share | Elevated at ten or more failures and at least as many failures as successes in the same hour. Otherwise Routine when both counts are available. |
+| missing-context | Unknown when the matching positive success count is missing. Absence cannot establish zero. |
+| success-only | Unknown because the volume of successful logins alone provides insufficient context. |
+
+These are initial engineering choices, without empirical calibration. The volume floor limits escalation from tiny samples. Comparing failures with successes tests the 50% share boundary without rounding. Lockouts get a separate rule because they can disrupt access. Counts do not measure distinct accounts. Neither Routine nor Unknown guarantees safety.
+
+Classification runs on read, using the full hour even when the page filters out successes. Later imports may therefore change the assessment. Analyst notes and decisions remain independent. Bump the version when changing a rule. No model was trained.
+
+Ten automated tests and the TypeScript build passed. At 375 and 1280 px Chromium verified the empty state, versioned explanations, missing context and filtered priorities. Only isolated event fixtures were available. Live accuracy remains unmeasured. The evening step will add priority-based queue navigation.

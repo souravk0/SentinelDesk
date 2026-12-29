@@ -40,5 +40,15 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(self.client.put("/api/events/review", json=missing).status_code, 404)
         self.assertEqual(events.import_counts(self.source, authorized=True), 0)
         items = self.client.get("/api/events").json()["items"]
+        assessment = items[0].pop("assessment")
+        self.assertEqual(assessment["priority"], "Routine")
         self.assertEqual(items[0], self.decision | dict(count=3))
         self.assertFalse(items[1]["reviewed"])
+
+    def test_context_is_independent_of_filters_and_hour(self):
+        self.source.write_text(HEADER + ROW.replace("01:00", "02:00"))
+        events.import_counts(self.source, authorized=True)
+        groups = self.client.get("/api/events?event_type=login_failure").json()["items"]
+        self.assertEqual(groups[0]["assessment"]["rule"], "missing-context")
+        self.assertEqual(groups[1]["assessment"]["rule"], "failure-share")
+        self.assertNotIn("successes", groups[1])

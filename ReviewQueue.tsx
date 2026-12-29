@@ -6,6 +6,13 @@ type Group = {
   count: number;
   reviewed: boolean;
   note: string;
+  assessment: {
+    priority: "Elevated" | "Routine" | "Unknown";
+    rule: string;
+    version: string;
+    reason: string;
+    incident_severity: string;
+  };
 };
 type Page = { items: Group[]; more: boolean };
 const categories = ["login_failure", "login_success", "account_lockout"];
@@ -38,6 +45,14 @@ function ReviewRow({ group }: { group: Group }) {
         {group.hour_utc.slice(0, 13).replace("T", " ")}:00 UTC ·{" "}
         {group.event_type.replaceAll("_", " ")} · {group.count}
       </legend>
+      <div className="assessment">
+        <strong>Review priority · {group.assessment.priority}</strong>
+        <p>{group.assessment.reason}</p>
+        <small>
+          {group.assessment.rule} v{group.assessment.version} · Incident severity{" "}
+          {group.assessment.incident_severity}
+        </small>
+      </div>
       <label>
         <input
           type="checkbox"

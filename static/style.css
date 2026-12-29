@@ -178,3 +178,7 @@ aside strong {
   opacity: 0.55;
   cursor: default;
 }
+.assessment {
+  flex-basis: 100%;
+  min-width: 0;
+}
