@@ -52,3 +52,29 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(groups[0]["assessment"]["rule"], "missing-context")
         self.assertEqual(groups[1]["assessment"]["rule"], "failure-share")
         self.assertNotIn("successes", groups[1])
+
+    def test_priority_before_pagination(self):
+        rows = [f"2025-01-02T{hour:02}:00:00Z,account_lockout,1" for hour in range(12)]
+        rows.append("2025-01-01T00:00:00Z,account_lockout,3")
+        self.source.write_text(HEADER + "\n".join(rows))
+        events.import_counts(self.source, authorized=True)
+        first = self.client.get("/api/events?order=priority").json()
+        second = self.client.get("/api/events?order=priority&offset=10").json()
+        groups = first["items"] + second["items"]
+        self.assertTrue(first["more"])
+        self.assertFalse(second["more"])
+        self.assertEqual(len({(g["event_type"], g["hour_utc"]) for g in groups}), 15)
+        self.assertEqual([g["assessment"]["priority"] for g in groups],
+                         ["Elevated", "Unknown"] + ["Routine"] * 13)
+        self.assertEqual(len(self.client.get("/api/events?priority=Elevated").json()["items"]), 1)
+
+    def test_review_filter_keeps_context(self):
+        success = self.decision | dict(event_type="login_success")
+        self.client.put("/api/events/review", json=success)
+        pending = self.client.get("/api/events?reviewed=false&priority=Routine").json()
+        self.assertEqual(len(pending["items"]), 1)
+        self.assertEqual(pending["items"][0]["assessment"]["rule"], "failure-share")
+        done = self.client.get("/api/events?reviewed=true&priority=Unknown").json()
+        self.assertEqual(len(done["items"]), 1)
+        for param in ("order=bad", "priority=bad", "reviewed=bad"):
+            self.assertEqual(self.client.get("/api/events?" + param).status_code, 422)

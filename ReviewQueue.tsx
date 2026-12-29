@@ -17,7 +17,13 @@ type Group = {
 type Page = { items: Group[]; more: boolean };
 const categories = ["login_failure", "login_success", "account_lockout"];
 
-function ReviewRow({ group }: { group: Group }) {
+function ReviewRow({
+  group,
+  onSaved,
+}: {
+  group: Group;
+  onSaved: (reviewed: boolean) => void;
+}) {
   const [reviewed, setReviewed] = useState(group.reviewed);
   const [note, setNote] = useState(group.note);
   const [message, setMessage] = useState("");
@@ -34,6 +40,7 @@ function ReviewRow({ group }: { group: Group }) {
       });
       if (!response.ok) throw Error();
       setMessage("Saved");
+      onSaved(reviewed);
     } catch {
       setMessage("Save failed. Try again.");
     }
@@ -49,8 +56,8 @@ function ReviewRow({ group }: { group: Group }) {
         <strong>Review priority · {group.assessment.priority}</strong>
         <p>{group.assessment.reason}</p>
         <small>
-          {group.assessment.rule} v{group.assessment.version} · Incident severity{" "}
-          {group.assessment.incident_severity}
+          {group.assessment.rule} v{group.assessment.version} · Incident
+          severity {group.assessment.incident_severity}
         </small>
       </div>
       <label>
@@ -78,12 +85,18 @@ function ReviewRow({ group }: { group: Group }) {
   );
 }
 
+const defaults = {
+  start: "",
+  end: "",
+  event_type: "",
+  priority: "",
+  reviewed: "",
+  order: "newest",
+};
+
 export function ReviewQueue() {
-  const [filters, setFilters] = useState({
-    start: "",
-    end: "",
-    event_type: "",
-  });
+  const [filters, setFilters] = useState(defaults);
+  const [revision, refresh] = useState(0);
   const [offset, setOffset] = useState(0);
   const [page, setPage] = useState<Page>();
   const [error, setError] = useState("");
@@ -93,17 +106,21 @@ export function ReviewQueue() {
 
   function change(key: keyof typeof filters, value: string) {
     setOffset(0);
+    setPage(undefined);
     setFilters({ ...filters, [key]: value });
   }
 
   useEffect(() => {
-    setPage(undefined);
     setError("");
     if (invalid) return;
     const request = new AbortController();
     const query = new URLSearchParams({ offset: String(offset) });
     for (const [key, value] of Object.entries(filters)) {
-      if (value) query.set(key, key === "event_type" ? value : value + ":00Z");
+      if (value)
+        query.set(
+          key,
+          key === "start" || key === "end" ? value + ":00Z" : value,
+        );
     }
     fetch("/api/events?" + query, { signal: request.signal, cache: "no-store" })
       .then((response) => {
@@ -111,14 +128,19 @@ export function ReviewQueue() {
         return response.json();
       })
       .then((data) => {
-        if (!request.signal.aborted) setPage(data);
+        if (request.signal.aborted) return;
+        if (!data.items.length && offset > 0) {
+          setOffset(offset - 10);
+          return;
+        }
+        setPage(data);
       })
       .catch(() => {
         if (!request.signal.aborted)
           setError("Check the UTC hours or reload to retry.");
       });
     return () => request.abort();
-  }, [filters, offset, invalid]);
+  }, [filters, offset, invalid, revision]);
 
   return (
     <details>
@@ -128,6 +150,39 @@ export function ReviewQueue() {
         filters.
       </p>
       <div className="filters">
+        <label>
+          Priority
+          <select
+            value={filters.priority}
+            onChange={(e) => change("priority", e.target.value)}
+          >
+            <option value="">All priorities</option>
+            {["Elevated", "Unknown", "Routine"].map((p) => (
+              <option key={p}>{p}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Review status
+          <select
+            value={filters.reviewed}
+            onChange={(e) => change("reviewed", e.target.value)}
+          >
+            <option value="">Any status</option>
+            <option value="false">Pending</option>
+            <option value="true">Reviewed</option>
+          </select>
+        </label>
+        <label>
+          Sort by
+          <select
+            value={filters.order}
+            onChange={(e) => change("order", e.target.value)}
+          >
+            <option value="newest">Newest first</option>
+            <option value="priority">Priority first</option>
+          </select>
+        </label>
         <label>
           Event type{" "}
           <select
@@ -156,12 +211,19 @@ export function ReviewQueue() {
         <button
           onClick={() => {
             setOffset(0);
-            setFilters({ start: "", end: "", event_type: "" });
+            setPage(undefined);
+            setFilters(defaults);
           }}
         >
           Clear filters
         </button>
       </div>
+      {filters.order === "priority" && (
+        <p>
+          Elevated first, then Unknown for missing context, then Routine.
+          Priority guides review only.
+        </p>
+      )}
       {invalid
         ? "Start must precede or equal end."
         : error ||
@@ -173,15 +235,34 @@ export function ReviewQueue() {
                   <ReviewRow
                     key={group.hour_utc + group.event_type}
                     group={group}
+                    onSaved={(reviewed) => {
+                      if (
+                        filters.reviewed &&
+                        filters.reviewed !== String(reviewed)
+                      )
+                        refresh((n) => n + 1);
+                    }}
                   />
                 )))}
       {page && (
         <div className="filters">
-          <button disabled={!offset} onClick={() => setOffset(offset - 10)}>
+          <button
+            disabled={!offset}
+            onClick={() => {
+              setPage(undefined);
+              setOffset(offset - 10);
+            }}
+          >
             Previous
           </button>
           Page {offset / 10 + 1}
-          <button disabled={!page.more} onClick={() => setOffset(offset + 10)}>
+          <button
+            disabled={!page.more}
+            onClick={() => {
+              setPage(undefined);
+              setOffset(offset + 10);
+            }}
+          >
             Next
           </button>
         </div>

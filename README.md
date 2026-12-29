@@ -158,3 +158,20 @@ These are initial engineering choices, without empirical calibration. The volume
 Classification runs on read, using the full hour even when the page filters out successes. Later imports may therefore change the assessment. Analyst notes and decisions remain independent. Bump the version when changing a rule. No model was trained.
 
 Ten automated tests and the TypeScript build passed. At 375 and 1280 px Chromium verified the empty state, versioned explanations, missing context and filtered priorities. Only isolated event fixtures were available. Live accuracy remains unmeasured. The evening step will add priority-based queue navigation.
+
+### Evening · Priority queue
+
+Open **Review hourly groups**, choose **Pending** and **Priority first**. Elevated groups appear first, then Unknown so missing context stays visible, then Routine. Within each priority, newer hours come first and event type breaks ties. Newest first remains the default. Priority and review status are independent. Saving a decision removes the group from a filtered view when it no longer matches. Use Reviewed to reopen it.
+
+```mermaid
+flowchart LR
+  A[UTC and category filters] --> B[Join same-hour context]
+  B --> C[Apply v1.0.0 and select review status]
+  C --> D[Filter and order all matches]
+  D --> E[Return ten groups]
+  E --> F[Save review and refresh affected view]
+```
+
+GET /api/events accepts optional priority (Elevated, Unknown or Routine), reviewed (true or false) and order (newest or priority). SQLite calls the same Python classifier used for the explanation. Sorting before pagination prevents older elevated groups from being hidden on later pages. Ranking evaluates the matching groups on each request, a trade-off for keeping new context current. No analyst decision changes the computed priority.
+
+Twelve automated tests and the TypeScript build passed. Isolated Chromium checks at 375 and 1280 px covered the empty state, sorting across pages, filter reset to page one, saving and reopening. No real event export was available for accuracy or scale testing.
