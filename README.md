@@ -175,3 +175,20 @@ flowchart LR
 GET /api/events accepts optional priority (Elevated, Unknown or Routine), reviewed (true or false) and order (newest or priority). SQLite calls the same Python classifier used for the explanation. Sorting before pagination prevents older elevated groups from being hidden on later pages. Ranking evaluates the matching groups on each request, a trade-off for keeping new context current. No analyst decision changes the computed priority.
 
 Twelve automated tests and the TypeScript build passed. Isolated Chromium checks at 375 and 1280 px covered the empty state, sorting across pages, filter reset to page one, saving and reopening. No real event export was available for accuracy or scale testing.
+
+## Day 4 · 30 December · Afternoon
+
+After an authorized import, open **Daily occurrences by event type**. The read-only endpoint `GET /api/events/occurrences?page=1` returns up to six groups ordered by newest UTC date then category. The scope is the same single aggregate stream used by the import command.
+
+```mermaid
+flowchart LR
+  A[Validated export] --> B[Unique UTC hour and category]
+  B --> C[Group by UTC day and category]
+  C --> D[Sum counts and find first and last observed hours]
+  D --> E[Page daily cards]
+  B --> F[Independent hourly reviews]
+```
+
+The primary key protects against replaying a previously imported bucket. A conflicting count fails the batch. The daily view sums each accepted hourly count once. It counts observed hours separately, so gaps do not imply continuous activity or zero events. First and last seen describe hour starts only. Aggregates cannot identify duplicate raw events, individual accounts or separate incidents. An earlier hour arriving later updates the next read without copying notes or marking new hours reviewed.
+
+Fifteen automated tests and the TypeScript build passed. In an isolated CLI check, fourteen hourly fixtures imported once and zero new rows appeared on replay. Chromium at 375 and 1280 px verified empty and populated views, retry, daily totals, first and last hours, pagination and access to hourly reviews. No live event export was available. The evening step will connect a daily card to its constituent hourly rows.

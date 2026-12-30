@@ -1,3 +1,4 @@
+import { Occurrences } from "./Occurrences";
 import { ReviewQueue } from "./ReviewQueue";
 import { useEffect, useState } from "react";
 
@@ -36,6 +37,7 @@ export function EventSummary() {
       ) : (
         <p>No authorized counts imported. See the README for local import.</p>
       )}
+      {summary?.buckets ? <Occurrences /> : null}
       {summary?.buckets ? <ReviewQueue /> : null}
     </div>
   );

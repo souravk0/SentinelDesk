@@ -182,3 +182,22 @@ aside strong {
   flex-basis: 100%;
   min-width: 0;
 }
+.occurrences {
+  margin: 14px 0;
+}
+.occurrences ul {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+  gap: 12px;
+  padding: 0;
+}
+.occurrences li {
+  background: #122235;
+  border-radius: 12px;
+  padding: 16px;
+}
+.occurrences strong {
+  color: #80e6d5;
+  text-transform: capitalize;
+}
