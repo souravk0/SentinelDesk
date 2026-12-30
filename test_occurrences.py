@@ -59,3 +59,29 @@ class OccurrenceTests(unittest.TestCase):
         groups = first["items"] + last["items"]
         self.assertEqual(len({g["day_utc"] for g in groups}), 7)
         self.assertEqual([g["occurrences"] for g in groups], [24] * 7)
+
+    def test_inspect_full_day_with_saved_decision_and_context(self):
+        rows = [f"2025-01-01T{hour:02}:00:00Z,login_failure,10" for hour in range(24)]
+        rows += ["2025-01-01T00:00:00Z,login_success,3",
+                 "2025-01-02T00:00:00Z,login_failure,1"]
+        self.ingest(rows)
+        decision = dict(hour_utc=rows[0].split(",")[0], event_type="login_failure",
+                        reviewed=True, note="Monitor trend")
+        self.client.put("/api/events/review", json=decision)
+        url = URL + "/hours?day=2025-01-01&event_type=login_failure"
+        result = self.client.get(url).json()
+        self.assertEqual(result["total"], 240)
+        hours = result["hours"]
+        self.assertEqual([h["hour_utc"] for h in hours], [r.split(",")[0] for r in rows[:24]])
+        self.assertTrue(hours[0]["reviewed"])
+        self.assertEqual(hours[0]["note"], "Monitor trend")
+        self.assertEqual(hours[0]["assessment"]["priority"], "Elevated")
+        self.assertEqual(hours[1]["assessment"]["priority"], "Unknown")
+        self.assertFalse(hours[1]["reviewed"])
+        self.assertEqual(self.client.get(url).json(), result)
+
+    def test_empty_day_and_validation(self):
+        url = URL + "/hours?day=2025-01-01&event_type=account_lockout"
+        self.assertEqual(self.client.get(url).json(), {"hours": [], "total": 0})
+        for invalid in (url.replace("01-01", "02-30"), url.replace("account_lockout", "other")):
+            self.assertEqual(self.client.get(invalid).status_code, 422)

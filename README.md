@@ -192,3 +192,19 @@ flowchart LR
 The primary key protects against replaying a previously imported bucket. A conflicting count fails the batch. The daily view sums each accepted hourly count once. It counts observed hours separately, so gaps do not imply continuous activity or zero events. First and last seen describe hour starts only. Aggregates cannot identify duplicate raw events, individual accounts or separate incidents. An earlier hour arriving later updates the next read without copying notes or marking new hours reviewed.
 
 Fifteen automated tests and the TypeScript build passed. In an isolated CLI check, fourteen hourly fixtures imported once and zero new rows appeared on replay. Chromium at 375 and 1280 px verified empty and populated views, retry, daily totals, first and last hours, pagination and access to hourly reviews. No live event export was available. The evening step will connect a daily card to its constituent hourly rows.
+
+### Evening · Inspect a daily total
+
+Select **Inspect hours** on a daily card. Each reported UTC hour shows its count, saved review decision, preset note and priority explanation. Missing hours stay absent. **Refresh hours** retrieves the latest saved state. A changed total triggers a warning. Save drafts before reloading the entire app.
+
+```mermaid
+flowchart LR
+  A[Daily card] --> B[GET /api/events/occurrences/hours]
+  B --> C[Match UTC day and category]
+  C --> D[Join saved notes and same-hour success counts]
+  D --> E[Show up to 24 hours and their sum]
+```
+
+The endpoint accepts day in YYYY-MM-DD format and event_type. One query reads the entire day because the unique hour/category key limits the result to 24 rows. The total and details use the same rows. The independent read-only panel preserves queue filters and unsaved drafts. Only the review queue can save decisions. Retry after a failed request, or check imports if there are no matching hours.
+
+Seventeen tests and the TypeScript build passed. At 375 and 1280 px, Chromium checked the empty inbox, 24 hourly rows, retry, an empty response and preservation of a filter and an unsaved note. All event checks used isolated fixtures. No authorized live export was available.

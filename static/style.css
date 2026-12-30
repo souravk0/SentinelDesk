@@ -201,3 +201,18 @@ aside strong {
   color: #80e6d5;
   text-transform: capitalize;
 }
+.occurrences ul {
+  align-items: start;
+}
+.breakdown {
+  max-height: 24rem;
+  overflow: auto;
+  margin-top: 12px;
+}
+.hour {
+  padding: 12px 0;
+  border-top: 1px solid #344a61;
+}
+.breakdown [role="alert"] {
+  color: #ffcd87;
+}

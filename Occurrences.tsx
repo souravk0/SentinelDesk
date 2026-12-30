@@ -1,3 +1,4 @@
+import { HourlyBreakdown } from "./HourlyBreakdown";
 import { useEffect, useState } from "react";
 
 type DailyGroup = {
@@ -12,6 +13,7 @@ type DailyGroup = {
 type Result = { items: DailyGroup[]; more: boolean };
 
 function DailyCard({ group }: { group: DailyGroup }) {
+  const [open, setOpen] = useState(false);
   return (
     <li>
       <strong>{group.event_type.replaceAll("_", " ")}</strong>
@@ -22,6 +24,12 @@ function DailyCard({ group }: { group: DailyGroup }) {
         First seen {group.first_seen_hour.slice(11, 16)} · Last seen{" "}
         {group.last_seen_hour.slice(11, 16)}
       </p>
+      <button aria-expanded={open} onClick={() => setOpen(!open)}>
+        {open ? "Hide hours" : "Inspect hours"}
+      </button>
+      {open && (
+        <HourlyBreakdown day={group.day_utc} category={group.event_type} expectedTotal={group.occurrences} />
+      )}
     </li>
   );
 }
