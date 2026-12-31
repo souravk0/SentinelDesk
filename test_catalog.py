@@ -82,3 +82,31 @@ class SearchTests(unittest.TestCase):
         after = server.inbox(q="Microsoft")
         self.assertEqual(after["catalog"]["refresh"], "failed")
         self.assertEqual(after["advisories"], before["advisories"])
+
+    def test_inclusive_and_open_bounds(self):
+        day = max(row["observed"] for row in self.records)
+        for params in (dict(start=day), dict(start=day, end=day), dict(end="2020-01-01"),
+                       dict(start="2024-02-29", end="2024-02-29")):
+            result = self.client.get("/api/inbox", params=params)
+            self.assertEqual(result.status_code, 200)
+            expected = [row for row in self.records
+                        if params.get("start", "") <= row["observed"] <= params.get("end", "9999")]
+            self.assertEqual(result.json()["matches"], len(expected))
+            self.assertCountEqual(result.json()["advisories"], expected)
+
+    def test_reject_invalid_ranges(self):
+        for params in (dict(start="2025-02-29"), dict(end="2024-04-31"), dict(start=""),
+                       dict(end="20241231"), dict(start="2026-01-01", end="2025-12-31")):
+            self.assertEqual(self.client.get("/api/inbox", params=params).status_code, 422)
+
+    def test_combined_date_pagination(self):
+        params = dict(start="2021-01-01", end="2026-01-01", q="Microsoft", status="Known")
+        expected = [row for row in self.records if row["status"] == "Known"
+                    and "microsoft" in (row["vendor"] + " " + row["product"]).casefold()
+                    and params["start"] <= row["observed"] <= params["end"]]
+        expected.sort(key=lambda row: (row["observed"], row["id"]), reverse=True)
+        self.assertGreater(len(expected), 25)
+        for page in (1, 2):
+            result = self.client.get("/api/inbox", params=params | dict(page=page)).json()
+            self.assertEqual(result["matches"], len(expected))
+            self.assertEqual(result["advisories"], expected[(page-1)*25:page*25])

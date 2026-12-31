@@ -235,3 +235,21 @@ aside strong {
   padding: 10px;
 }
 .filters span { overflow-wrap: anywhere; }
+.catalog-dates {
+  margin: 18px 0;
+  min-width: 0;
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+  border: 1px solid #344a61;
+  border-radius: 12px;
+}
+.catalog-dates p { width: 100%; margin: 0; color: #c6d5e6; }
+.catalog-dates input {
+  display: block;
+  padding: 9px;
+  font: inherit;
+  color-scheme: dark;
+}
+#date-error { color: #ffbb8c; }

@@ -226,3 +226,19 @@ The API accepts q up to 100 characters, optional status and a one-based page. Ca
 The bundled projection now includes CISA vendorProject from the same verified CC0 release. All 1,867 original records matched the other six fields. On older databases the migration fills vendors only for exact matches and flags gaps until a valid refresh. A failed refresh retains searchable records.
 
 In release 2026.12.23, Microsoft returned 396 matches, 118 Known and 278 Unknown. The TypeScript build, 20 automated tests and Chromium at 375 and 1280 px passed. Checks included migration, filters, literal punctuation, page boundaries, empty results, request retry and clearing a search. Catalog addition date filters are the evening step.
+
+### Evening · Inclusive CISA addition dates
+
+Use **Start date** and **End date** to filter the date CISA added a vulnerability to KEV. This date says nothing about when a particular incident occurred. Either boundary may be blank. Equal dates select a single day. Dates apply immediately to the submitted search and reset pagination. **Clear dates** retains the vendor query and ransomware status. Review drafts remain in the separate events panel.
+
+```mermaid
+flowchart LR
+  A[Vendor and status plus optional dates] --> B[Validate calendar dates and order]
+  B --> C[Shared SQL conditions]
+  C --> D[Count and fetch one page in one transaction]
+  D --> E[Results and selected advisory]
+```
+
+GET /api/inbox accepts optional start and end in YYYY-MM-DD format. Omit unused bounds. Impossible dates, noncanonical strings and reversed ranges return HTTP 422. Canonical ISO date strings sort chronologically, so SQLite can compare them directly without timezone conversion. Both comparisons include equality.
+
+In the December 23 snapshot, Microsoft with Known ransomware use returned 23 matches from 2023-01-01 through 2026-01-01. All 23 automated tests and the TypeScript build passed. Chromium at 375 and 1280 px checked page reset, equal dates, invalid and empty ranges, retry, clearing dates and preservation of an isolated unsaved review draft.

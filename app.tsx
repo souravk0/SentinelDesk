@@ -54,7 +54,63 @@ function CatalogSummary({
   );
 }
 
-function useAdvisories(statusFilter: string, term: string, number: number) {
+type DateRange = { start: string; end: string };
+const noDates = { start: "", end: "" };
+
+function dateError({ start, end }: DateRange) {
+  if ([start, end].some((value) => value && value.length !== 10))
+    return "Use four-digit years.";
+  return start && end && start > end
+    ? "Start date must be on or before end date."
+    : "";
+}
+
+function CatalogDates({
+  dates,
+  change,
+}: {
+  dates: DateRange;
+  change: (dates: DateRange) => void;
+}) {
+  const error = dateError(dates);
+  return (
+    <fieldset className="catalog-dates">
+      <legend>Date added to CISA KEV</legend>
+      <p id="date-help">
+        Both dates are included. Leave either blank for an open range.
+      </p>
+      {(["start", "end"] as const).map((key) => (
+        <label key={key}>
+          {key === "start" ? "Start date" : "End date"}
+          <input
+            type="date"
+            value={dates[key]}
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? "date-help date-error" : "date-help"}
+            onChange={(event) =>
+              change({ ...dates, [key]: event.target.value })
+            }
+          />
+        </label>
+      ))}
+      <button type="button" onClick={() => change(noDates)}>
+        Clear dates
+      </button>
+      {error && (
+        <p role="alert" id="date-error">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+function useAdvisories(
+  statusFilter: string,
+  term: string,
+  number: number,
+  dates: DateRange,
+) {
   const [page, setPage] = useState<{
     matches: number;
     catalog: Catalog;
@@ -69,7 +125,10 @@ function useAdvisories(statusFilter: string, term: string, number: number) {
     setPage(undefined);
     setSelected(undefined);
     setFailed(false);
+    if (dateError(dates)) return;
     const params = new URLSearchParams();
+    if (dates.start) params.set("start", dates.start);
+    if (dates.end) params.set("end", dates.end);
     if (statusFilter !== "All") params.set("status", statusFilter);
     if (term) params.set("q", term);
     if (number > 1) params.set("page", String(number));
@@ -95,7 +154,7 @@ function useAdvisories(statusFilter: string, term: string, number: number) {
       });
     // A slower previous filter must never replace the latest results.
     return () => request.abort();
-  }, [statusFilter, term, number, attempt]);
+  }, [statusFilter, term, number, attempt, dates]);
 
   return {
     matches: page?.matches,
@@ -132,6 +191,7 @@ function Inbox() {
   const [statusFilter, setStatusFilter] = useState("All");
   const [draft, setDraft] = useState("");
   const [term, setTerm] = useState("");
+  const [dates, setDates] = useState<DateRange>(noDates);
   const [number, setNumber] = useState(1);
   function search(value: string) {
     setDraft(value);
@@ -139,7 +199,7 @@ function Inbox() {
     setNumber(1);
   }
   const { matches, catalog, advisories, selected, setSelected, failed, retry } =
-    useAdvisories(statusFilter, term, number);
+    useAdvisories(statusFilter, term, number, dates);
   return (
     <main>
       <header>
@@ -174,6 +234,13 @@ function Inbox() {
           Clear search
         </button>
       </form>
+      <CatalogDates
+        dates={dates}
+        change={(value) => {
+          setDates(value);
+          setNumber(1);
+        }}
+      />
       <p>Ransomware campaign use</p>
       <nav aria-label="Ransomware use">
         {["All", "Known", "Unknown"].map((item) => (
@@ -191,17 +258,19 @@ function Inbox() {
       </nav>
       <div className="filters">
         <span role="status">
-          {matches === undefined
-            ? failed
-              ? "Search unavailable"
-              : "Searching…"
-            : matches +
-              " matches" +
-              (term ? " for “" + term + "”" : "") +
-              " · Page " +
-              number +
-              " of " +
-              Math.max(1, Math.ceil(matches / 25))}
+          {dateError(dates)
+            ? "Check date range"
+            : matches === undefined
+              ? failed
+                ? "Search unavailable"
+                : "Searching…"
+              : matches +
+                " matches" +
+                (term ? " for “" + term + "”" : "") +
+                " · Page " +
+                number +
+                " of " +
+                Math.max(1, Math.ceil(matches / 25))}
         </span>
         <button disabled={number <= 1} onClick={() => setNumber(number - 1)}>
           Previous results
@@ -215,7 +284,7 @@ function Inbox() {
       </div>
       <section>
         <div aria-live="polite">
-          {failed ? (
+          {dateError(dates) ? null : failed ? (
             <button onClick={retry}>Couldn’t load alerts · Retry</button>
           ) : !advisories ? (
             "Loading…"
