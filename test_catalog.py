@@ -43,3 +43,42 @@ class CatalogTest(unittest.TestCase):
                 self.assertTrue(refresh(str(source), db))
                 self.assertEqual(server.inbox()["catalog"]["refresh"], "imported")
                 self.assertTrue(all(row["status"] == "Known" for row in server.alerts("Known")))
+
+
+class SearchTests(unittest.TestCase):
+    def setUp(self):
+        from fastapi.testclient import TestClient
+
+        folder = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.db = folder / "search.sqlite"
+        self.enterContext(patch.object(server, "DB", self.db))
+        self.client = self.enterContext(TestClient(server.app))
+        self.records = json.loads((ROOT / "catalog.json").read_bytes())
+
+    def test_search_and_paging(self):
+        for term in (" microsoft ", "WINDOWS", "Microsoft Windows", "%", "_", "no-such-product"):
+            for status in ("Known", "Unknown"):
+                expected = [row for row in self.records if row["status"] == status and
+                            term.strip().casefold() in (row["vendor"] + " " + row["product"]).casefold()]
+                expected.sort(key=lambda row: (row["observed"], row["id"]), reverse=True)
+                for page in (1, 2):
+                    result = self.client.get("/api/inbox", params={
+                        "q": term, "status": status, "page": page}).json()
+                    self.assertEqual(result["matches"], len(expected))
+                    self.assertEqual(result["advisories"], expected[(page-1)*25:page*25])
+
+    def test_invalid_request(self):
+        for params in ({"page": 0}, {"q": "x" * 101}, {"status": "invalid"}):
+            self.assertEqual(self.client.get("/api/inbox", params=params).status_code, 422)
+
+    def test_legacy_migration_and_failed_refresh(self):
+        with closing(sqlite3.connect(self.db)) as db:
+            db.execute("ALTER TABLE alerts DROP COLUMN vendor")
+            initialize(db)
+        before = server.inbox(q="Microsoft")
+        self.assertEqual(before["catalog"]["missing_vendors"], 0)
+        self.assertGreater(before["matches"], 25)
+        self.assertFalse(refresh(str(self.db.parent / "absent"), self.db))
+        after = server.inbox(q="Microsoft")
+        self.assertEqual(after["catalog"]["refresh"], "failed")
+        self.assertEqual(after["advisories"], before["advisories"])

@@ -1,9 +1,9 @@
 import sqlite3
 from contextlib import asynccontextmanager, closing
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -37,17 +37,32 @@ Status = Literal["Known", "Unknown"]
 
 
 @app.get("/api/inbox")
-def inbox(status: Status | None = None) -> dict:
+def inbox(
+    status: Status | None = None,
+    q: Annotated[str, Query(max_length=100)] = "",
+    page: Annotated[int, Query(ge=1, le=2000)] = 1,
+) -> dict:
 
     with closing(sqlite3.connect(DB)) as db:
         db.row_factory = sqlite3.Row
         # Pin both reads to one snapshot if a CLI refresh runs concurrently.
         db.execute("BEGIN")
         catalog = dict(db.execute("SELECT version, released, total, refresh FROM catalog").fetchone())
-        rows = [dict(row) for row in db.execute(
-            "SELECT * FROM alerts WHERE ? IS NULL OR status = ? ORDER BY observed DESC, id DESC LIMIT 25",
-            (status, status))]
-        return {"catalog": {**catalog, "source": SOURCE}, "advisories": rows}
+        # Literal substring matching keeps punctuation such as % and _ literal.
+        db.create_function("fold", 1, str.casefold, deterministic=True)
+        predicate = """WHERE (:status IS NULL OR status = :status)
+            AND instr(fold(COALESCE(vendor, '') || ' ' || product), :term) > 0"""
+        params = {"status": status, "term": q.strip().casefold(), "offset": (page - 1) * 25}
+        matches = db.execute("SELECT COUNT(*) FROM alerts " + predicate, params).fetchone()[0]
+        catalog["missing_vendors"] = db.execute(
+            "SELECT COUNT(*) FROM alerts WHERE vendor IS NULL"
+        ).fetchone()[0]
+        rows = db.execute(
+            "SELECT * FROM alerts " + predicate +
+            " ORDER BY observed DESC, id DESC LIMIT 25 OFFSET :offset", params
+        )
+        return {"catalog": {**catalog, "source": SOURCE}, "matches": matches,
+                "advisories": [dict(row) for row in rows]}
 
 
 @app.get("/api/alerts")

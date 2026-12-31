@@ -4,7 +4,7 @@ from typing import Any
 from datetime import date
 
 FIELDS = dict(id="cveID", title="vulnerabilityName", status="knownRansomwareCampaignUse",
-              product="product", observed="dateAdded", action="requiredAction")
+              vendor="vendorProject", product="product", observed="dateAdded", action="requiredAction")
 
 
 def project(data: dict[str, Any]) -> list[dict[str, str]]:

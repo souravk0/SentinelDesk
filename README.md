@@ -26,7 +26,7 @@ python smoke.py
 
 ```mermaid
 flowchart LR
-  K[CISA KEV JSON] --> I[Python validator] --> S[Six-field snapshot] --> C
+  K[CISA KEV JSON] --> I[Python validator] --> S[Validated snapshot] --> C
   A[React inbox] -->|GET /api/inbox with optional status| B[FastAPI]
   B -->|Bound query| C[(SQLite)]
   C -->|Matching rows| B
@@ -208,3 +208,21 @@ flowchart LR
 The endpoint accepts day in YYYY-MM-DD format and event_type. One query reads the entire day because the unique hour/category key limits the result to 24 rows. The total and details use the same rows. The independent read-only panel preserves queue filters and unsaved drafts. Only the review queue can save decisions. Retry after a failed request, or check imports if there are no matching hours.
 
 Seventeen tests and the TypeScript build passed. At 375 and 1280 px, Chromium checked the empty inbox, 24 hourly rows, retry, an empty response and preservation of a filter and an unsaved note. All event checks used isolated fixtures. No authorized live export was available.
+
+## Day 5 · 31 December · Afternoon
+
+Enter a vendor, product or combined phrase in **Vendor or product** and press Enter or Search. Choose a ransomware filter to narrow the results. Changing the search or status starts at page one. Clear search preserves the status. Use Previous results and Next results for pages of 25.
+
+```mermaid
+flowchart LR
+  A[Search form and ransomware filter] --> B[GET /api/inbox]
+  B --> C[Match vendor and product in SQLite]
+  C --> D[Count matches and page by date added and CVE ID]
+  D --> E[React list and advisory details]
+```
+
+The API accepts q up to 100 characters, optional status and a one-based page. Case folding and literal substring matching treat percent and underscore as ordinary characters. The count and results share one read transaction. Changing the filter cancels earlier requests. The original /api/alerts route remains available.
+
+The bundled projection now includes CISA vendorProject from the same verified CC0 release. All 1,867 original records matched the other six fields. On older databases the migration fills vendors only for exact matches and flags gaps until a valid refresh. A failed refresh retains searchable records.
+
+In release 2026.12.23, Microsoft returned 396 matches, 118 Known and 278 Unknown. The TypeScript build, 20 automated tests and Chromium at 375 and 1280 px passed. Checks included migration, filters, literal punctuation, page boundaries, empty results, request retry and clearing a search. Catalog addition date filters are the evening step.

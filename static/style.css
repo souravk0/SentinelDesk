@@ -216,3 +216,22 @@ aside strong {
 .breakdown [role="alert"] {
   color: #ffcd87;
 }
+.catalog-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 24px;
+}
+.catalog-search label { width: 100%; }
+.catalog-search input {
+  flex: 1 1 260px;
+  min-width: 0;
+  font: inherit;
+  background: #121d2c;
+  color: white;
+  border: 1px solid #627892;
+  border-radius: 10px;
+  padding: 10px;
+}
+.filters span { overflow-wrap: anywhere; }

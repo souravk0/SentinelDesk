@@ -7,6 +7,7 @@ type Advisory = {
   title: string;
   status: "Known" | "Unknown";
   product: string;
+  vendor: string | null;
   observed: string;
 
   action: string;
@@ -21,6 +22,7 @@ const refreshLabels = {
 
 type Catalog = {
   version: string;
+  missing_vendors: number;
   released: string;
   total: number;
   source: string;
@@ -42,12 +44,19 @@ function CatalogSummary({
         {catalog.total.toLocaleString("en-US")} records · {shown} shown
       </div>
       <strong role="status">{refreshLabels[catalog.refresh]}</strong>
+      {catalog.missing_vendors > 0 && (
+        <p>
+          {catalog.missing_vendors} records lack vendor names. Refresh from CISA
+          for full coverage.
+        </p>
+      )}
     </aside>
   );
 }
 
-function useAdvisories(statusFilter: string) {
+function useAdvisories(statusFilter: string, term: string, number: number) {
   const [page, setPage] = useState<{
+    matches: number;
     catalog: Catalog;
     advisories: Advisory[];
   }>();
@@ -60,25 +69,36 @@ function useAdvisories(statusFilter: string) {
     setPage(undefined);
     setSelected(undefined);
     setFailed(false);
-    const query = statusFilter === "All" ? "" : "?status=" + statusFilter;
+    const params = new URLSearchParams();
+    if (statusFilter !== "All") params.set("status", statusFilter);
+    if (term) params.set("q", term);
+    if (number > 1) params.set("page", String(number));
+    const query = params.size ? "?" + params : "";
     fetch("/api/inbox" + query, { signal: request.signal })
       .then((response) => {
         if (!response.ok) throw Error();
         return response.json();
       })
-      .then((data: { catalog: Catalog; advisories: Advisory[] }) => {
-        if (request.signal.aborted) return;
-        setPage(data);
-        setSelected(data.advisories[0]);
-      })
+      .then(
+        (data: {
+          matches: number;
+          catalog: Catalog;
+          advisories: Advisory[];
+        }) => {
+          if (request.signal.aborted) return;
+          setPage(data);
+          setSelected(data.advisories[0]);
+        },
+      )
       .catch(() => {
         if (!request.signal.aborted) setFailed(true);
       });
     // A slower previous filter must never replace the latest results.
     return () => request.abort();
-  }, [statusFilter, attempt]);
+  }, [statusFilter, term, number, attempt]);
 
   return {
+    matches: page?.matches,
     advisories: page?.advisories,
     catalog: page?.catalog,
     selected,
@@ -92,7 +112,8 @@ function AdvisoryDetails({ selected }: { selected: Advisory }) {
   return (
     <article aria-live="polite">
       <small>
-        {selected.id} / {selected.product}
+        {selected.id} / {selected.vendor ?? "Vendor unavailable"} ·{" "}
+        {selected.product}
       </small>
       <h2>{selected.title}</h2>
       <h3>Ransomware use</h3>
@@ -109,8 +130,16 @@ function AdvisoryDetails({ selected }: { selected: Advisory }) {
 
 function Inbox() {
   const [statusFilter, setStatusFilter] = useState("All");
-  const { catalog, advisories, selected, setSelected, failed, retry } =
-    useAdvisories(statusFilter);
+  const [draft, setDraft] = useState("");
+  const [term, setTerm] = useState("");
+  const [number, setNumber] = useState(1);
+  function search(value: string) {
+    setDraft(value);
+    setTerm(value.trim());
+    setNumber(1);
+  }
+  const { matches, catalog, advisories, selected, setSelected, failed, retry } =
+    useAdvisories(statusFilter, term, number);
   return (
     <main>
       <header>
@@ -122,18 +151,68 @@ function Inbox() {
       {catalog && advisories && (
         <CatalogSummary catalog={catalog} shown={advisories.length} />
       )}
-      <p>Ransomware campaign use · Latest 25 matches</p>
+      <form
+        role="search"
+        className="catalog-search"
+        onSubmit={(event) => {
+          event.preventDefault();
+          search(draft);
+          retry();
+        }}
+      >
+        <label htmlFor="catalog-term">Vendor or product</label>
+        <input
+          id="catalog-term"
+          type="search"
+          maxLength={100}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          placeholder="Microsoft or Windows"
+        />
+        <button type="submit">Search</button>
+        <button type="button" onClick={() => search("")}>
+          Clear search
+        </button>
+      </form>
+      <p>Ransomware campaign use</p>
       <nav aria-label="Ransomware use">
         {["All", "Known", "Unknown"].map((item) => (
           <button
             key={item}
             aria-pressed={statusFilter === item}
-            onClick={() => setStatusFilter(item)}
+            onClick={() => {
+              setNumber(1);
+              setStatusFilter(item);
+            }}
           >
             {item}
           </button>
         ))}
       </nav>
+      <div className="filters">
+        <span role="status">
+          {matches === undefined
+            ? failed
+              ? "Search unavailable"
+              : "Searching…"
+            : matches +
+              " matches" +
+              (term ? " for “" + term + "”" : "") +
+              " · Page " +
+              number +
+              " of " +
+              Math.max(1, Math.ceil(matches / 25))}
+        </span>
+        <button disabled={number <= 1} onClick={() => setNumber(number - 1)}>
+          Previous results
+        </button>
+        <button
+          disabled={matches === undefined || number * 25 >= matches}
+          onClick={() => setNumber(number + 1)}
+        >
+          Next results
+        </button>
+      </div>
       <section>
         <div aria-live="polite">
           {failed ? (
@@ -141,7 +220,13 @@ function Inbox() {
           ) : !advisories ? (
             "Loading…"
           ) : !advisories.length ? (
-            "No matching alerts"
+            matches ? (
+              <button onClick={() => setNumber(1)}>
+                Catalog changed · Return to first page
+              </button>
+            ) : (
+              "No matching alerts. Try a different vendor, product or filter."
+            )
           ) : (
             advisories.map((row) => (
               <button
@@ -153,7 +238,7 @@ function Inbox() {
                 <small className={row.status}>{row.status}</small>
                 <time>{row.observed}</time>
                 <b>{row.title}</b>
-                {row.id} · {row.product}
+                {row.id} · {row.vendor ?? "Vendor unavailable"} · {row.product}
               </button>
             ))
           )}

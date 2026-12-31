@@ -22,7 +22,7 @@ def replace_snapshot(db: sqlite3.Connection, rows: list[dict], version: str,
     with db:
         db.execute("DELETE FROM alerts")
         db.executemany(
-            "INSERT INTO alerts VALUES (:id,:title,:status,:product,:observed,:action)", rows
+            "INSERT INTO alerts VALUES (:id,:title,:status,:product,:observed,:action,:vendor)", rows
         )
         db.execute("INSERT OR REPLACE INTO catalog VALUES (1, ?, ?, ?, ?)",
                    (version, released, len(rows), status))
@@ -31,10 +31,19 @@ def replace_snapshot(db: sqlite3.Connection, rows: list[dict], version: str,
 def initialize(db: sqlite3.Connection) -> None:
     db.execute("""CREATE TABLE IF NOT EXISTS alerts (
         id TEXT PRIMARY KEY, title TEXT, status TEXT, product TEXT,
-        observed TEXT, action TEXT)""")
+        observed TEXT, action TEXT, vendor TEXT)""")
     db.execute("""CREATE TABLE IF NOT EXISTS catalog (
         id INTEGER PRIMARY KEY CHECK(id=1), version TEXT, released TEXT,
         total INTEGER, refresh TEXT)""")
+    if "vendor" not in {column[1] for column in db.execute("PRAGMA table_info(alerts)")}:
+        # Backfill only exact matches. A newer local release must never be replaced.
+        bundled = json.loads((ROOT / "catalog.json").read_bytes())
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            db.execute("ALTER TABLE alerts ADD COLUMN vendor TEXT")
+            db.executemany("""UPDATE alerts SET vendor=:vendor WHERE id=:id AND title=:title
+                AND status=:status AND product=:product AND observed=:observed AND action=:action""",
+                bundled)
     if db.execute("SELECT 1 FROM catalog").fetchone():
         return
     bundled = json.loads((ROOT / "catalog.json").read_bytes())
