@@ -277,3 +277,10 @@ aside strong {
   .trends td:last-child { width: 26%; }
   .trend-bar { display: flex; width: 100%; margin: 2px 0; }
 }
+.volume { margin: 14px 0; }
+.hour-scroll { max-height: 19rem; overflow: auto; margin-top: 12px; }
+.volume table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.volume th, .volume td { padding: 6px 3px; border-bottom: 1px solid #344a61; text-align: left; }
+.volume thead { position: sticky; top: 0; background: #122235; }
+.volume td:last-child { text-align: right; color: #80e6d5; }
+.volume caption { text-align: left; padding: 8px 0; }

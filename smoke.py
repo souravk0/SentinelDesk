@@ -8,7 +8,13 @@ with sync_playwright() as p:
         page = browser.new_page(viewport={"width": width, "height": 800})
         page.goto(url)
         summary_data = page.request.get(url + "/api/events/summary").json()
-        expected = "hourly groups" if summary_data["buckets"] else "No authorized counts"
+        expected = "No authorized counts"
+        if summary_data["latest_report"]:
+            expected = "hourly groups" if summary_data["buckets"] else "Only explicit zero"
+            page.locator(".volume summary").click()
+            expect(page.get_by_role("table", name="Reports by UTC hour")).to_be_visible()
+        else:
+            expect(page.locator(".volume")).to_have_count(0)
         expect(page.locator(".events")).to_contain_text(expected)
         rows = page.locator(".row")
         expect(rows).to_have_count(25)

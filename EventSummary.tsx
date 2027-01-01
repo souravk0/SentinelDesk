@@ -1,8 +1,14 @@
+import { EventVolume } from "./EventVolume";
 import { Occurrences } from "./Occurrences";
 import { ReviewQueue } from "./ReviewQueue";
 import { useEffect, useState } from "react";
 
-type Summary = { buckets: number; total: number; latest: string | null };
+type Summary = {
+  buckets: number;
+  total: number;
+  latest: string | null;
+  latest_report: string | null;
+};
 
 export function EventSummary() {
   const [summary, setSummary] = useState<Summary>();
@@ -31,12 +37,15 @@ export function EventSummary() {
         <p>Loading event counts…</p>
       ) : summary.buckets ? (
         <p>
-          {summary.total.toLocaleString()} events · {summary.buckets} hourly groups
-          · Latest hour {summary.latest}
+          {summary.total.toLocaleString()} events · {summary.buckets} hourly
+          groups · Latest active hour {summary.latest}
         </p>
+      ) : summary.latest_report ? (
+        <p>Only explicit zero counts imported. Other hours remain unknown.</p>
       ) : (
         <p>No authorized counts imported. See the README for local import.</p>
       )}
+      {summary?.latest_report && <EventVolume latest={summary.latest_report} />}
       {summary?.buckets ? <Occurrences /> : null}
       {summary?.buckets ? <ReviewQueue /> : null}
     </div>

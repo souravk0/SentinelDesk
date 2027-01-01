@@ -261,3 +261,24 @@ flowchart LR
 GET /api/inbox includes trends in descending month order. Each row gives its covered start and end, known and unknown ransomware counts. The date window is clipped to the earliest catalog addition and release date. Zero means no matching entries within the covered interval. Outside coverage the series is empty. Bars scale to the largest visible monthly total. Numeric headers and cells convey the data independently of color. Unknown means unconfirmed ransomware use.
 
 The bundled December 23 release spans 62 months. December 1–23 contains 57 additions, one with known ransomware use and 56 unknown. All 26 automated tests passed, including reconciliation against the real catalog, leap day, filter combinations and page independence. TypeScript and Chromium checks passed at 375 and 1280 px, both without imports and with an isolated event fixture and draft. The evening step is a separate authorized event volume view that distinguishes missing hours from measured activity.
+
+### Evening · Local event volume and coverage
+
+With no authorized export, the local panel shows an empty state. For an authorized export containing explicitly measured zeros, use `python events.py /path/to/counts.csv --authorized --include-zeros`. Omit that flag for ordinary positive-only files. Never fill gaps with zeros. Reload and open **Event volume and reporting coverage**. Choose a UTC day and optionally one category. The initial selection is the most recent reported day.
+
+```mermaid
+flowchart LR
+  A[Validated aggregate CSV] --> B[Positive hourly counts]
+  A --> C[Explicit zero reports]
+  B --> D[Combined SQLite view]
+  C --> D
+  D --> E[Group by UTC hour and count categories]
+  E --> F[Accessible volume table]
+  B --> G[Existing review queue]
+```
+
+GET /api/events/volume requires day in YYYY-MM-DD format through today. Optional event_type uses the importer categories. Each reported hour has at least one selected category present. Active hours are the subset with positive counts. Missing means no selected category reported, represented by null. Partial means only some categories reported. A zero in a partial hour describes reporting categories only. The total is null when no reports exist. Future hours are excluded and the current hour may still change.
+
+A separate zero table preserves positive-only reviews and occurrence cards. Replays are skipped. Conflicting values roll back the entire batch. The existing v1 classifier still requires positive success context. This view measures imported counts and does not establish sensor uptime or distinguish absent exports from inactivity.
+
+All 31 automated tests and the TypeScript build passed. Chromium at 375 and 1280 px checked no imports, zero-only and mixed input, missing hours, category selection, retry, invalid dates and existing catalog and review behavior. Only isolated fixtures were used for events. No live telemetry was available.
