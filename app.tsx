@@ -1,3 +1,4 @@
+import { CatalogTrends, type Month } from "./CatalogTrends";
 import { EventSummary } from "./EventSummary";
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -105,17 +106,20 @@ function CatalogDates({
   );
 }
 
+type InboxResult = {
+  matches: number;
+  trends: Month[];
+  catalog: Catalog;
+  advisories: Advisory[];
+};
+
 function useAdvisories(
   statusFilter: string,
   term: string,
   number: number,
   dates: DateRange,
 ) {
-  const [page, setPage] = useState<{
-    matches: number;
-    catalog: Catalog;
-    advisories: Advisory[];
-  }>();
+  const [page, setPage] = useState<InboxResult>();
   const [selected, setSelected] = useState<Advisory>();
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -139,11 +143,7 @@ function useAdvisories(
         return response.json();
       })
       .then(
-        (data: {
-          matches: number;
-          catalog: Catalog;
-          advisories: Advisory[];
-        }) => {
+        (data: InboxResult) => {
           if (request.signal.aborted) return;
           setPage(data);
           setSelected(data.advisories[0]);
@@ -157,6 +157,7 @@ function useAdvisories(
   }, [statusFilter, term, number, attempt, dates]);
 
   return {
+    trends: page?.trends,
     matches: page?.matches,
     advisories: page?.advisories,
     catalog: page?.catalog,
@@ -198,7 +199,7 @@ function Inbox() {
     setTerm(value.trim());
     setNumber(1);
   }
-  const { matches, catalog, advisories, selected, setSelected, failed, retry } =
+  const { trends, matches, catalog, advisories, selected, setSelected, failed, retry } =
     useAdvisories(statusFilter, term, number, dates);
   return (
     <main>
@@ -256,6 +257,7 @@ function Inbox() {
           </button>
         ))}
       </nav>
+      {trends && <CatalogTrends months={trends} />}
       <div className="filters">
         <span role="status">
           {dateError(dates)

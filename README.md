@@ -242,3 +242,22 @@ flowchart LR
 GET /api/inbox accepts optional start and end in YYYY-MM-DD format. Omit unused bounds. Impossible dates, noncanonical strings and reversed ranges return HTTP 422. Canonical ISO date strings sort chronologically, so SQLite can compare them directly without timezone conversion. Both comparisons include equality.
 
 In the December 23 snapshot, Microsoft with Known ransomware use returned 23 matches from 2023-01-01 through 2026-01-01. All 23 automated tests and the TypeScript build passed. Chromium at 375 and 1280 px checked page reset, equal dates, invalid and empty ranges, retry, clearing dates and preservation of an isolated unsaved review draft.
+
+## Day 6 · 1 January 2027 · Afternoon
+
+**Monthly KEV additions** counts vulnerabilities by the date CISA added them to the catalog. A listing is neither a local event nor a measurement of attack frequency. The panel uses the active vendor, product, ransomware and inclusive date filters across all matching pages. The first view shows up to six recent calendar months. Expand the table with the keyboard or pointer for the full filtered history.
+
+```mermaid
+flowchart LR
+  A[Validated inbox filters] --> B[SQLite read transaction]
+  B --> C[Group by addition month and ransomware status]
+  B --> D[Fetch selected advisory page]
+  C --> E[Fill quiet months and sum matches]
+  E --> F[React table and bars]
+  D --> G[Advisory list]
+  H[Separate authorized events database] --> I[Local summary or no imports]
+```
+
+GET /api/inbox includes trends in descending month order. Each row gives its covered start and end, known and unknown ransomware counts. The date window is clipped to the earliest catalog addition and release date. Zero means no matching entries within the covered interval. Outside coverage the series is empty. Bars scale to the largest visible monthly total. Numeric headers and cells convey the data independently of color. Unknown means unconfirmed ransomware use.
+
+The bundled December 23 release spans 62 months. December 1–23 contains 57 additions, one with known ransomware use and 56 unknown. All 26 automated tests passed, including reconciliation against the real catalog, leap day, filter combinations and page independence. TypeScript and Chromium checks passed at 375 and 1280 px, both without imports and with an isolated event fixture and draft. The evening step is a separate authorized event volume view that distinguishes missing hours from measured activity.

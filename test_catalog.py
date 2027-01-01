@@ -110,3 +110,35 @@ class SearchTests(unittest.TestCase):
             result = self.client.get("/api/inbox", params=params | dict(page=page)).json()
             self.assertEqual(result["matches"], len(expected))
             self.assertEqual(result["advisories"], expected[(page-1)*25:page*25])
+
+    def test_months_reconcile_with_real_catalog_across_pages(self):
+        from collections import Counter
+
+        expected = Counter((r["observed"][:7], r["status"]) for r in self.records)
+        page = self.client.get("/api/inbox").json()
+        self.assertEqual(page["trends"], self.client.get("/api/inbox?page=2").json()["trends"])
+        self.assertEqual(page["trends"][0]["end"], page["catalog"]["released"][:10])
+        self.assertEqual(len(page["trends"]), 62)
+        for row in page["trends"]:
+            for status in ("Known", "Unknown"):
+                self.assertEqual(row[status.lower()], expected[row["month"], status])
+        self.assertEqual(sum(expected.values()), page["matches"])
+
+    def test_partial_months_and_quiet_intervals(self):
+        params = dict(start="2024-02-15", end="2024-03-12", q="no-such-product-987654")
+        page = self.client.get("/api/inbox", params=params).json()
+        self.assertEqual(page["trends"], [
+            dict(month="2024-03", start="2024-03-01", end="2024-03-12", known=0, unknown=0),
+            dict(month="2024-02", start="2024-02-15", end="2024-02-29", known=0, unknown=0),
+        ])
+        self.assertEqual(self.client.get("/api/inbox?start=2099-01-01").json()["trends"], [])
+
+    def test_trend_filters_share_the_inbox_scope(self):
+        for status in ("Known", "Unknown"):
+            params = dict(q="Microsoft", status=status, start="2023-01-01", end="2026-01-01")
+            result = self.client.get("/api/inbox", params=params).json()
+            expected = [r for r in self.records if r["status"] == status
+                        and params["start"] <= r["observed"] <= params["end"]
+                        and "Microsoft" in r["vendor"] + " " + r["product"]]
+            self.assertEqual(sum(m[status.lower()] for m in result["trends"]), len(expected))
+            self.assertEqual(result["matches"], len(expected))

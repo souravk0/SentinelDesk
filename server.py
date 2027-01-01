@@ -10,6 +10,7 @@ from fastapi.staticfiles import StaticFiles
 
 from catalog_store import DB, SOURCE, initialize
 from events import event_summary
+from trends import monthly_additions
 from reviews import router as review_router
 from occurrences import router as occurrence_router
 
@@ -72,7 +73,8 @@ def inbox(
             AND (:end IS NULL OR observed <= :end)
             AND instr(fold(COALESCE(vendor, '') || ' ' || product), :term) > 0"""
         params = {"start": start, "end": end, "status": status, "term": q.strip().casefold(), "offset": (page - 1) * 25}
-        matches = db.execute("SELECT COUNT(*) FROM alerts " + predicate, params).fetchone()[0]
+        trends = monthly_additions(db, predicate, params, catalog["released"])
+        matches = sum(row["known"] + row["unknown"] for row in trends)
         catalog["missing_vendors"] = db.execute(
             "SELECT COUNT(*) FROM alerts WHERE vendor IS NULL"
         ).fetchone()[0]
@@ -80,7 +82,7 @@ def inbox(
             "SELECT * FROM alerts " + predicate +
             " ORDER BY observed DESC, id DESC LIMIT 25 OFFSET :offset", params
         )
-        return {"catalog": {**catalog, "source": SOURCE}, "matches": matches,
+        return {"catalog": {**catalog, "source": SOURCE}, "matches": matches, "trends": trends,
                 "advisories": [dict(row) for row in rows]}
 
 

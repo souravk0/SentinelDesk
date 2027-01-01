@@ -15,6 +15,18 @@ with sync_playwright() as p:
         summary = page.locator("aside")
         expect(summary).to_contain_text("25 shown")
         expect(summary).to_contain_text("Official CISA KEV feed")
+        trends = page.get_by_role("region", name="Monthly KEV additions")
+        months = trends.locator("tbody tr")
+        expect(months).to_have_count(6)
+        latest = page.request.get(url + "/api/inbox").json()["trends"]
+        expect(months.first.locator("th")).to_have_text(latest[0]["month"])
+        expect(months.first.locator("td")).to_have_text([
+            str(latest[0]["known"]), str(latest[0]["unknown"]),
+            str(latest[0]["known"] + latest[0]["unknown"])])
+        trends.get_by_role("button", name="Show all months").press("Enter")
+        expect(months).to_have_count(len(latest))
+        trends.get_by_role("button", name="Show latest six months").click()
+        expect(months).to_have_count(6)
         rows.nth(1).click()
         expect(page.locator("article")).to_contain_text(rows.nth(1).locator("b").inner_text())
         for level, count in [("Known", 25), ("Unknown", 25)]:
@@ -69,6 +81,8 @@ with sync_playwright() as p:
         expected_dates = [row["observed"] for row in filtered["advisories"]]
         expect(page.locator(".row .Known")).to_have_count(len(expected_dates))
         expect(rows.locator("time")).to_have_text(expected_dates)
+        expect(trends.locator(".trend-total")).to_contain_text(
+            f'{filtered["matches"]} known · 0 unknown')
         day = rows.first.locator("time").inner_text()
         end.fill("2022-12-31")
         expect(page.locator("#date-error")).to_be_visible()
@@ -78,11 +92,13 @@ with sync_playwright() as p:
         end.fill(day)
         page.get_by_text("Retry", exact=False).click()
         expect(rows.first.locator("time")).to_have_text(day)
+        expect(months).to_have_count(1)
         assert set(rows.locator("time").all_inner_texts()) == {day}
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         start.fill("2099-01-01")
         end.fill("2099-01-01")
         expect(page.get_by_text("No matching alerts", exact=False)).to_be_visible()
+        expect(trends).to_contain_text("No overlap")
         page.get_by_text("Clear dates").click()
         expect(page.locator(".row .Known")).to_have_count(25)
         expect(search).to_have_value("Microsoft")
