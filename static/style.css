@@ -284,3 +284,25 @@ aside strong {
 .volume thead { position: sticky; top: 0; background: #122235; }
 .volume td:last-child { text-align: right; color: #80e6d5; }
 .volume caption { text-align: left; padding: 8px 0; }
+.history-days {
+  display: grid;
+  gap: 6px;
+  max-height: 24rem;
+  overflow-y: auto;
+  padding: 4px;
+}
+.history-days button {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  text-align: left;
+  gap: 4px;
+  font-size: 14px;
+}
+.history-days button:focus-visible { outline: 2px solid #ffce80; }
+.history-days span:nth-child(2) { text-align: right; }
+.history-days span:nth-child(n+3) { grid-column: 1 / -1; }
+.history-track { background: #32465e; height: 6px; }
+.history-track i { display: block; background: #80e6d5; height: 100%; }
+@media(max-width: 460px) {
+  .volume table { font-size: 12px; }
+}

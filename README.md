@@ -282,3 +282,20 @@ GET /api/events/volume requires day in YYYY-MM-DD format through today. Optional
 A separate zero table preserves positive-only reviews and occurrence cards. Replays are skipped. Conflicting values roll back the entire batch. The existing v1 classifier still requires positive success context. This view measures imported counts and does not establish sensor uptime or distinguish absent exports from inactivity.
 
 All 31 automated tests and the TypeScript build passed. Chromium at 375 and 1280 px checked no imports, zero-only and mixed input, missing hours, category selection, retry, invalid dates and existing catalog and review behavior. Only isolated fixtures were used for events. No live telemetry was available.
+
+## Day 7 · 2 January 2027 · Afternoon
+
+Open **Event volume and reporting coverage** after an authorized import. Choose a 7, 14 or 31-day window ending on a UTC day and optionally narrow the category. Select a day by keyboard or pointer to inspect its hours. The newest day appears first. Bars compare recorded counts against the largest visible total. Text shows coverage and pending positive hourly groups. Use **Refresh timeline** after saving a review.
+
+```mermaid
+flowchart LR
+  A[UTC end date and window] --> B[Validate 1 to 31 days]
+  B --> C[Read reports and review flags together]
+  C --> D[Build daily summaries and hourly rows]
+  D --> E[Select a day in React]
+  E --> F[Hourly coverage and pending groups]
+```
+
+GET /api/events/history accepts end, days and optional event_type. One SQLite query joins positive and zero reports to saved review flags. The server fills absent hours with null, keeps explicit zeros and excludes future hours. A partial day or category can understate actual volume. Pending counts refer to review groups, not individual events. Selection uses the same response as the bars without changing the queue or its drafts. The original single-day route uses the same calculation.
+
+All 33 automated tests and the TypeScript build passed. Chromium at 375 and 1280 px checked no imports, a year boundary, keyboard navigation, the 31-day view, missing and zero days, category filtering, retry and draft preservation. Event data was isolated to temporary test fixtures. No live export was available.

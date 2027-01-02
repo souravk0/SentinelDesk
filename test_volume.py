@@ -71,3 +71,29 @@ class VolumeTests(unittest.TestCase):
         with patch("volume.datetime") as clock:
             clock.now.return_value = instant
             self.assertEqual(len(self.client.get(URL).json()["hours"]), 3)
+
+    def test_history_across_year_boundary_and_review(self):
+        self.ingest(ROW + ZERO.replace("2025-01-01", "2024-12-30"))
+        url = "/api/events/history?end=2025-01-01&days=3"
+        days = self.client.get(url).json()
+        self.assertEqual([day["total"] for day in days], [0, None, 3])
+        self.assertEqual([day["pending"] for day in days], [0, 0, 1])
+        self.assertEqual(days[-1], self.client.get(URL).json())
+        self.assertEqual(days[1]["missing"], 24)
+        decision = dict(hour_utc=ROW.split(",")[0], event_type="login_failure",
+                        reviewed=True, note="Expected activity")
+        self.assertEqual(self.client.put("/api/events/review", json=decision).status_code, 200)
+        updated = self.client.get(url).json()
+        self.assertEqual(updated[-1]["pending"], 0)
+        self.assertEqual(updated[-1]["total"], 3)
+        self.assertNotIn("note", updated[-1]["hours"][1])
+
+    def test_history_limits_and_filter(self):
+        self.ingest(ROW)
+        url = "/api/events/history?end=2025-01-01"
+        for suffix in ("&days=0", "&days=32", "&event_type=other"):
+            self.assertEqual(self.client.get(url + suffix).status_code, 422)
+        self.assertEqual(self.client.get("/api/events/history?end=0001-01-01").status_code, 422)
+        days = self.client.get(url + "&days=31&event_type=login_success").json()
+        self.assertEqual(len(days), 31)
+        self.assertTrue(all(row["total"] is None for row in days))

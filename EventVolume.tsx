@@ -1,7 +1,14 @@
 import { useEffect, useState } from "react";
 
 type Volume = {
-  hours: { hour: number; count: number | null; categories: number }[];
+  day: string;
+  pending: number;
+  hours: {
+    hour: number;
+    count: number | null;
+    categories: number;
+    pending: number;
+  }[];
   expected_categories: number;
   reported: number;
   active: number;
@@ -14,20 +21,24 @@ type Volume = {
 export function EventVolume({ latest }: { latest: string }) {
   const [day, setDay] = useState(latest.slice(0, 10));
   const [category, setCategory] = useState("");
-  const [volume, setVolume] = useState<Volume>();
+  const [period, setPeriod] = useState("7");
+  const [history, setHistory] = useState<Volume[]>();
+  const [selected, select] = useState("");
+  const volume =
+    history?.find((row) => row.day === selected) ?? history?.at(-1);
   const [failed, setFailed] = useState(false);
   const [attempt, refresh] = useState(0);
   const today = new Date().toISOString().slice(0, 10);
   const invalid = !day || day.length !== 10 || day > today;
 
   useEffect(() => {
-    setVolume(undefined);
+    setHistory(undefined);
     setFailed(false);
     if (invalid) return;
     const request = new AbortController();
-    const params = new URLSearchParams({ day });
+    const params = new URLSearchParams({ end: day, days: period });
     if (category) params.set("event_type", category);
-    fetch("/api/events/volume?" + params, {
+    fetch("/api/events/history?" + params, {
       signal: request.signal,
       cache: "no-store",
     })
@@ -36,27 +47,41 @@ export function EventVolume({ latest }: { latest: string }) {
         return response.json();
       })
       .then((data) => {
-        if (!request.signal.aborted) setVolume(data);
+        if (!request.signal.aborted) setHistory(data);
       })
       .catch(() => {
         if (!request.signal.aborted) setFailed(true);
       });
     return () => request.abort();
-  }, [day, category, attempt, invalid]);
+  }, [day, category, period, attempt, invalid]);
 
   return (
     <details className="volume">
       <summary>Event volume and reporting coverage</summary>
       <div className="filters">
         <label>
-          UTC day{" "}
+          Through UTC day{" "}
           <input
             type="date"
             max={today}
             value={day}
-            onChange={(e) => setDay(e.target.value)}
+            onChange={(e) => {
+              setDay(e.target.value);
+              select("");
+            }}
           />
         </label>
+        <label>
+          History window
+          <select value={period} onChange={(e) => setPeriod(e.target.value)}>
+            {["7", "14", "31"].map((n) => (
+              <option key={n} value={n}>
+                {n} days
+              </option>
+            ))}
+          </select>
+        </label>
+        <button onClick={() => refresh((n) => n + 1)}>Refresh timeline</button>
         <label>
           Volume category{" "}
           <select
@@ -76,8 +101,12 @@ export function EventVolume({ latest }: { latest: string }) {
         <button onClick={() => refresh((n) => n + 1)}>
           Volume unavailable · Retry
         </button>
-      ) : volume ? (
-        <Coverage data={volume} />
+      ) : volume && history ? (
+        <>
+          <Timeline rows={history} selected={volume.day} select={select} />
+          <h3>Hourly detail · {volume.day} UTC</h3>
+          <Coverage data={volume} />
+        </>
       ) : (
         <p>Loading reports…</p>
       )}
@@ -121,6 +150,7 @@ function Coverage({ data }: { data: Volume }) {
             <tr>
               <th scope="col">Hour</th>
               <th scope="col">Categories</th>
+              <th scope="col">Pending</th>
               <th scope="col">Recorded</th>
             </tr>
           </thead>
@@ -131,6 +161,7 @@ function Coverage({ data }: { data: Volume }) {
                 <td>
                   {row.categories} of {data.expected_categories}
                 </td>
+                <td>{row.count === null ? "—" : row.pending}</td>
                 <td>
                   {row.count === null ? "Missing" : row.count.toLocaleString()}
                 </td>
@@ -140,5 +171,51 @@ function Coverage({ data }: { data: Volume }) {
         </table>
       </div>
     </>
+  );
+}
+
+type TimelineProps = {
+  rows: Volume[];
+  selected: string;
+  select: (day: string) => void;
+};
+
+function Timeline({ rows, selected, select }: TimelineProps) {
+  const peak = Math.max(1, ...rows.map((row) => row.total ?? 0));
+  return (
+    <div className="history" role="group" aria-label="Daily event history">
+      <p>
+        Select a UTC date for hourly detail. Bars compare recorded counts across
+        this window. Pending counts are saved hourly groups awaiting review.
+        Refresh after saving a review.
+      </p>
+      <div className="history-days">
+        {rows.slice().reverse().map((row) => (
+          <button
+            key={row.day}
+            aria-pressed={selected === row.day}
+            onClick={() => select(row.day)}
+          >
+            <strong>{row.day}</strong>
+            <span>
+              {row.total === null
+                ? "No reports"
+                : row.total.toLocaleString() + " recorded"}
+            </span>
+            <span className="history-track" aria-hidden="true">
+              {row.total !== null && (
+                <i style={{ width: (100 * row.total) / peak + "%" }} />
+              )}
+            </span>
+            <span>
+              {row.reported}/{row.hours.length} hours reported · {row.partial}{" "}
+              partial
+              {row.total !== null && " · " + row.pending + " pending"}
+              {row.current_day && " · In progress"}
+            </span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
